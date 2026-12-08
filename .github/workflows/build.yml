@@ -15,8 +15,8 @@ jobs:
       - name: Generate Clean Android XMLs
         run: |
           python3 -c '
-          import os
-          ns = "".join(["ht", "tp://sche", "mas.and", "https://roid.com", "pk/res/and", "roid"])
+          import os, base64
+          ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
           os.makedirs("app/src/main/res/xml", exist_ok=True)
           os.makedirs("app/src/main/res/layout", exist_ok=True)
           
