@@ -93,7 +93,7 @@ public class AmarKeyboardService extends InputMethodService {
         "💝","💟","💯","💢","💥","💫","💦","💨","🕳️","💣","💬","👁️‍🗨️","🗨️","🗯️","💭","💤","🌹","🌺","🌻","🌼",
         "🌷","🌱","🌲","🌳","🌴","🌵","🌾","🌿","☘️","🍀","🍁","🍂","🍃","🍇","🍈","🍉","🍊","🍋","🍌","🍍",
         "🥭","🍎","🍏","🍐","🍑","🍒","🍓","🥝","🍅","🥥","🥑","🍆","🥔","🥕","🌽","🌶️","🔥","✨","🌟","🎉",
-        "🎊","🎈","🎂","🎁","🏆","🥇","🥈","🥉","⚽","🏀","🏈","⚾","🎾","🏐","🚗","🚕","🚌","🚓","🚑","🚒",
+        "🎊","🎈","🎂","🎁","🏆","🥇","🥈","🥉","⚽","🏀","🏈","⚾","🎾","🏐","🚗","🚕","🚙","🚌","🚓","🚑",
         "✈️","🚀","🛸","🇧🇩","🇮🇳","🇵🇰","🇸🇦","🇦🇪","🇺🇸","🇬🇧","🇨🇦","🇦🇺","🇯🇵","🇰🇷","🇨🇳","🇹🇷","🇲🇾","🇸🇬","🇶🇦","🇮🇹"
     };
     private final String[] bnDict = {"আমি","আমার","আমাদের","আপনি","আপনার","কেমন","আছেন","ভালো","আছি","ধন্যবাদ","তুমি","তোমার","কি","করছো","হ্যাঁ","না","ঠিক","আছে","বাংলাদেশ","ঢাকা"};
@@ -144,7 +144,180 @@ public class AmarKeyboardService extends InputMethodService {
         showPanel(0);
         return mainContainer;
         }
-     private void buildVoicePanel() {
+        private void setupClipboardWatcher() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                if (cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                    if (t != null && t.length() > 0 && !clipHistory.contains(t.toString())) clipHistory.add(0, t.toString());
+                }
+                cm.addPrimaryClipChangedListener(() -> {
+                    if (cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                        CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                        if (t != null && t.length() > 0) {
+                            String s = t.toString();
+                            clipHistory.remove(s);
+                            clipHistory.add(0, s);
+                            if (clipHistory.size() > 20) clipHistory.remove(20);
+                        }
+                    }
+                });
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void showPanel(int which) {
+        keepListening = (which == 3);
+        if (which != 3) stopListening();
+        topStrip.setVisibility(which == 3 ? View.GONE : View.VISIBLE);
+        rowsContainer.setVisibility(which == 0 ? View.VISIBLE : View.GONE);
+        emojiPanel.setVisibility(which == 1 ? View.VISIBLE : View.GONE);
+        clipPanel.setVisibility(which == 2 ? View.VISIBLE : View.GONE);
+        voicePanel.setVisibility(which == 3 ? View.VISIBLE : View.GONE);
+        mainContainer.setBackgroundColor(Color.parseColor(which == 3 ? "#F5F6F8" : "#EDF0F4"));
+        if (which == 0) renderKeys();
+    }
+
+    private void buildEmojiPanel() {
+        emojiPanel = new LinearLayout(this);
+        emojiPanel.setOrientation(LinearLayout.VERTICAL);
+        emojiPanel.setVisibility(View.GONE);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 460));
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(8);
+        for (String em : allEmojis) {
+            TextView tv = new TextView(this);
+            tv.setText(em); tv.setTextSize(26f); tv.setGravity(Gravity.CENTER); tv.setPadding(8, 12, 8, 12);
+            GridLayout.LayoutParams gp = new GridLayout.LayoutParams();
+            gp.width = 0; gp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+            tv.setLayoutParams(gp);
+            tv.setOnClickListener(v -> {
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null) ic.commitText(em, 1);
+            });
+            grid.addView(tv);
+        }
+        sv.addView(grid);
+        emojiPanel.addView(sv);
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.HORIZONTAL); bottom.setPadding(0, 10, 0, 0);
+        Button btnAbc = new Button(this);
+        btnAbc.setText("ABC"); btnAbc.setTextSize(17f); btnAbc.setTextColor(Color.parseColor("#1F1F1F"));
+        btnAbc.setBackground(createGboardPillBg(Color.parseColor("#DCE0E5"), Color.parseColor("#C5CAD1")));
+        btnAbc.setLayoutParams(new LinearLayout.LayoutParams(0, 115, 1.5f));
+        btnAbc.setOnClickListener(v -> showPanel(0));
+
+        Button btnSp = new Button(this);
+        btnSp.setText("Space"); btnSp.setTextSize(16f); btnSp.setTextColor(Color.parseColor("#5F6368"));
+        btnSp.setBackground(createGboardPillBg(Color.WHITE, Color.parseColor("#D3D8DF")));
+        LinearLayout.LayoutParams spP = new LinearLayout.LayoutParams(0, 115, 3f);
+        spP.setMargins(10, 0, 10, 0); btnSp.setLayoutParams(spP);
+        btnSp.setOnClickListener(v -> { InputConnection ic = getCurrentInputConnection(); if (ic != null) ic.commitText(" ", 1); });
+
+        Button btnBk = new Button(this);
+        btnBk.setText("⌫"); btnBk.setTextSize(22f); btnBk.setTextColor(Color.parseColor("#1F1F1F"));
+        btnBk.setBackground(createGboardPillBg(Color.parseColor("#DCE0E5"), Color.parseColor("#C5CAD1")));
+        btnBk.setLayoutParams(new LinearLayout.LayoutParams(0, 115, 1.5f));
+        setupSmartBackspace(btnBk);
+
+        bottom.addView(btnAbc); bottom.addView(btnSp); bottom.addView(btnBk);
+        emojiPanel.addView(bottom);
+    }
+
+    private void buildClipboardPanel() {
+        clipPanel = new LinearLayout(this);
+        clipPanel.setOrientation(LinearLayout.VERTICAL);
+        clipPanel.setVisibility(View.GONE);
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL); actionRow.setPadding(0, 4, 0, 12);
+
+        actionRow.addView(createClipBtn("Select All", v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.performContextMenuAction(android.R.id.selectAll);
+        }));
+        actionRow.addView(createClipBtn("Copy", v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) {
+                ic.performContextMenuAction(android.R.id.copy);
+                Toast.makeText(this, "কপি হয়েছে!", Toast.LENGTH_SHORT).show();
+                new Handler(Looper.getMainLooper()).postDelayed(this::refreshClipList, 200);
+            }
+        }));
+        actionRow.addView(createClipBtn("Paste", v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.performContextMenuAction(android.R.id.paste);
+        }));
+        actionRow.addView(createClipBtn("✕ বন্ধ", v -> showPanel(0)));
+        clipPanel.addView(actionRow);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 420));
+        clipListContainer = new LinearLayout(this);
+        clipListContainer.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(clipListContainer);
+        clipPanel.addView(sv);
+    }
+
+    private Button createClipBtn(String text, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(text); b.setAllCaps(false); b.setTextSize(14f); b.setTypeface(null, Typeface.BOLD);
+        b.setTextColor(Color.WHITE);
+        b.setBackground(createGboardPillBg(Color.parseColor("#0B57D0"), Color.parseColor("#0842A0")));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 100, 1f);
+        p.setMargins(5, 0, 5, 0); b.setLayoutParams(p);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private void refreshClipList() {
+        if (clipListContainer == null) return;
+        clipListContainer.removeAllViews();
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                if (t != null && t.length() > 0 && !clipHistory.contains(t.toString())) clipHistory.add(0, t.toString());
+            }
+        } catch (Exception ignored) {}
+
+        if (clipHistory.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("ক্লিপবোর্ড খালি। যেকোনো লেখা কপি করলে এখানে জমা হবে।");
+            empty.setTextSize(16f); empty.setTextColor(Color.parseColor("#5F6368"));
+            empty.setGravity(Gravity.CENTER); empty.setPadding(20, 80, 20, 80);
+            clipListContainer.addView(empty);
+            return;
+        }
+        for (String item : clipHistory) {
+            TextView card = new TextView(this);
+            card.setText(item); card.setTextSize(16f); card.setTextColor(Color.parseColor("#1F1F1F"));
+            card.setMaxLines(3); card.setPadding(28, 22, 28, 22);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(24f); bg.setColor(Color.WHITE);
+            card.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(6, 0, 6, 12); card.setLayoutParams(lp);
+            card.setOnClickListener(v -> {
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null) ic.commitText(item, 1);
+            });
+            clipListContainer.addView(card);
+        }
+    }
+
+    private Button createTopIcon(String text, View.OnClickListener listener) {
+        Button b = new Button(this);
+        b.setText(text); b.setTextSize(21f); b.setTextColor(Color.parseColor("#1F1F1F"));
+        b.setBackgroundColor(Color.TRANSPARENT); b.setPadding(16, 0, 16, 0);
+        b.setMinimumWidth(0); b.setMinWidth(0); b.setOnClickListener(listener);
+        return b;
+    }
+            private void buildVoicePanel() {
         voicePanel = new LinearLayout(this);
         voicePanel.setOrientation(LinearLayout.VERTICAL); voicePanel.setGravity(Gravity.CENTER);
         voicePanel.setBackgroundColor(Color.parseColor("#F5F6F8")); voicePanel.setPadding(24, 55, 24, 45);
@@ -207,7 +380,7 @@ public class AmarKeyboardService extends InputMethodService {
     }
 
     private void updateLangPillUI() {
-        TextView[] tabs = {btnVEn, btnVBn, btnVBng};
+        TextView[] tabs = new TextView[]{btnVEn, btnVBn, btnVBng};
         for (int i = 0; i < 3; i++) {
             if (i == voiceLang) {
                 GradientDrawable active = new GradientDrawable();
@@ -338,13 +511,7 @@ public class AmarKeyboardService extends InputMethodService {
             tv.setText(word); tv.setTextColor(Color.parseColor("#1F1F1F")); tv.setTextSize(18f);
             tv.setTypeface(null, Typeface.BOLD); tv.setPadding(28, 10, 28, 10);
             tv.setOnClickListener(v -> {
-        else if (key.equals("ENTER")) { weight = 1.55f; bgN = Color.parseColor("#0B57D0"); bgP = Color.parseColor("#0842A0"); txtC = Color.WHITE; label = "↵"; }
-else if (mode == 1 && isShifted) { label = key.toUpperCase(); }
-if (r == 0 && (mode == 0 || mode == 1) && c < 10) {
-String hint = (mode == 0) ? bnNums[c] : enNums[c];
-SpannableString ss = new SpannableString(hint + "\n" + label);
-ss.setSpan(new RelativeSizeSpan(0.55f), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-ss.setSpan(new ForegroundColorSpan(Color.parseColor("#5F6368")), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+          ss.setSpan(new ForegroundColorSpan(Color.parseColor("#5F6368")), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 btn.setText(ss); btn.setLineSpacing(0f, 0.85f);
 } else { btn.setText(label); }
 btn.setTextColor(txtC);
@@ -373,15 +540,4 @@ case "SPACE": ic.commitText(" ", 1); currentWord = ""; updateSuggestions(); brea
 case "ENTER": ic.commitText("\n", 1); currentWord = ""; updateSuggestions(); break;
 default: ic.commitText(outputLabel, 1); if (mode == 0 || mode == 1) { currentWord += outputLabel; updateSuggestions(); } break;
 }
-}
-@Override
-public void onWindowHidden() {
-keepListening = false; isDeletingContinuously = false; stopListening();
-super.onWindowHidden();
-}
-@Override
-public void onDestroy() {
-keepListening = false; isDeletingContinuously = false; stopListening();
-super.onDestroy();
-}
-                      }
+        }                 
