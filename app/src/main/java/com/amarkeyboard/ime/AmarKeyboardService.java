@@ -20,7 +20,6 @@ import android.widget.Toast;
 import java.util.ArrayList;
 
 public class AmarKeyboardService extends InputMethodService {
-
     private boolean isBangla = true;
     private boolean isShifted = false;
     private boolean isListening = false;
@@ -58,19 +57,15 @@ public class AmarKeyboardService extends InputMethodService {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#E8EAED"));
         root.setPadding(12, 12, 12, 24);
-
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setPadding(12, 0, 8, 10);
-
         tvMode = new TextView(this);
         tvMode.setTextColor(Color.parseColor("#5F6368"));
         tvMode.setTextSize(13f);
-        LinearLayout.LayoutParams tvParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        tvMode.setLayoutParams(tvParams);
+        tvMode.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         topBar.addView(tvMode);
-
         btnVoice = new Button(this);
         btnVoice.setText("🎙️ বলুন");
         btnVoice.setAllCaps(false);
@@ -83,48 +78,32 @@ public class AmarKeyboardService extends InputMethodService {
         btnVoice.setPadding(24, 6, 24, 6);
         btnVoice.setOnClickListener(v -> toggleVoiceTyping());
         topBar.addView(btnVoice);
-
         root.addView(topBar);
-
         rowsContainer = new LinearLayout(this);
         rowsContainer.setOrientation(LinearLayout.VERTICAL);
         root.addView(rowsContainer);
-
         setupSpeechRecognizer();
         renderKeys();
         return root;
     }
 
     private void setupSpeechRecognizer() {
-        if (speechRecognizer != null) {
-            speechRecognizer.destroy();
-        }
+        if (speechRecognizer != null) speechRecognizer.destroy();
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
         speechRecognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle params) {
-                isListening = true;
-                btnVoice.setText("🔴 শুনছি...");
-            }
+            @Override public void onReadyForSpeech(Bundle params) { isListening = true; btnVoice.setText("🔴 শুনছি..."); }
             @Override public void onBeginningOfSpeech() {}
             @Override public void onRmsChanged(float rmsdB) {}
             @Override public void onBufferReceived(byte[] buffer) {}
-            @Override public void onEndOfSpeech() {
-                isListening = false;
-                btnVoice.setText("🎙️ বলুন");
-            }
-            @Override public void onError(int error) {
-                isListening = false;
-                btnVoice.setText("🎙️ বলুন");
-            }
+            @Override public void onEndOfSpeech() { isListening = false; btnVoice.setText("🎙️ বলুন"); }
+            @Override public void onError(int error) { isListening = false; btnVoice.setText("🎙️ বলুন"); }
             @Override public void onResults(Bundle results) {
                 isListening = false;
                 btnVoice.setText("🎙️ বলুন");
                 ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (matches != null && !matches.isEmpty()) {
                     InputConnection ic = getCurrentInputConnection();
-                    if (ic != null) {
-                        ic.commitText(matches.get(0) + " ", 1);
-                    }
+                    if (ic != null) ic.commitText(matches.get(0) + " ", 1);
                 }
             }
             @Override public void onPartialResults(Bundle partialResults) {}
@@ -152,73 +131,41 @@ public class AmarKeyboardService extends InputMethodService {
     private void renderKeys() {
         if (rowsContainer == null) return;
         rowsContainer.removeAllViews();
-        tvMode.setText(isBangla
-                ? (isShifted ? "AmarKeyboard • বাংলা (কার/চিহ্ন)" : "AmarKeyboard • বাংলা")
-                : (isShifted ? "AmarKeyboard • English (CAPS)" : "AmarKeyboard • English"));
-
+        tvMode.setText(isBangla ? (isShifted ? "AmarKeyboard • বাংলা (কার/চিহ্ন)" : "AmarKeyboard • বাংলা") : (isShifted ? "AmarKeyboard • English (CAPS)" : "AmarKeyboard • English"));
         String[][] current = isBangla ? (isShifted ? bnShift : bnNormal) : enLayout;
-
         for (String[] row : current) {
             LinearLayout rowLayout = new LinearLayout(this);
             rowLayout.setOrientation(LinearLayout.HORIZONTAL);
             rowLayout.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             rowParams.setMargins(0, 0, 0, 12);
             rowLayout.setLayoutParams(rowParams);
-
             for (String key : row) {
                 Button btn = new Button(this);
                 btn.setAllCaps(false);
                 btn.setPadding(0, 0, 0, 0);
                 btn.setMinimumWidth(0);
                 btn.setMinWidth(0);
-
                 float weight = 1f;
                 int bgColor = Color.WHITE;
                 int textColor = Color.parseColor("#202124");
                 String label = key;
-
-                if (key.equals("SHIFT")) {
-                    weight = 1.5f;
-                    bgColor = Color.parseColor("#DADCE0");
-                    label = isBangla ? "কার" : "⇧";
-                } else if (key.equals("LANG")) {
-                    weight = 1.2f;
-                    bgColor = Color.parseColor("#DADCE0");
-                    label = "🌐";
-                } else if (key.equals("SPACE")) {
-                    weight = 3.2f;
-                    label = isBangla ? "বাংলা" : "English";
-                    textColor = Color.parseColor("#5F6368");
-                } else if (key.equals("BACK")) {
-                    weight = 1.5f;
-                    bgColor = Color.parseColor("#DADCE0");
-                    label = "⌫";
-                } else if (key.equals("ENTER")) {
-                    weight = 1.5f;
-                    bgColor = Color.parseColor("#1A73E8");
-                    textColor = Color.WHITE;
-                    label = "↵";
-                } else if (!isBangla && isShifted) {
-                    label = key.toUpperCase();
-                }
-
+                if (key.equals("SHIFT")) { weight = 1.5f; bgColor = Color.parseColor("#DADCE0"); label = isBangla ? "কার" : "⇧"; }
+                else if (key.equals("LANG")) { weight = 1.2f; bgColor = Color.parseColor("#DADCE0"); label = "🌐"; }
+                else if (key.equals("SPACE")) { weight = 3.2f; label = isBangla ? "বাংলা" : "English"; textColor = Color.parseColor("#5F6368"); }
+                else if (key.equals("BACK")) { weight = 1.5f; bgColor = Color.parseColor("#DADCE0"); label = "⌫"; }
+                else if (key.equals("ENTER")) { weight = 1.5f; bgColor = Color.parseColor("#1A73E8"); textColor = Color.WHITE; label = "↵"; }
+                else if (!isBangla && isShifted) { label = key.toUpperCase(); }
                 btn.setText(label);
                 btn.setTextColor(textColor);
                 btn.setTextSize(key.equals("SPACE") ? 13f : 16f);
-
                 GradientDrawable shape = new GradientDrawable();
                 shape.setCornerRadius(16f);
                 shape.setColor(bgColor);
                 btn.setBackground(shape);
-
-                LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                        0, 115, weight);
+                LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(0, 115, weight);
                 btnParams.setMargins(4, 0, 4, 0);
                 btn.setLayoutParams(btnParams);
-
                 final String actionKey = label;
                 btn.setOnClickListener(v -> handleKeyPress(key, actionKey));
                 rowLayout.addView(btn);
@@ -230,30 +177,20 @@ public class AmarKeyboardService extends InputMethodService {
     private void handleKeyPress(String rawKey, String outputLabel) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
-
         switch (rawKey) {
-            case "SHIFT":
-                isShifted = !isShifted;
-                renderKeys();
-                break;
-            case "LANG":
-                isBangla = !isBangla;
-                isShifted = false;
-                renderKeys();
-                break;
-            case "SPACE":
-                ic.commitText(" ", 1);
-                break;
-            case "BACK":
-                ic.deleteSurroundingText(1, 0);
-                break;
-            case "ENTER":
-                ic.commitText("\n", 1);
-                break;
-            default:
-                ic.commitText(outputLabel, 1);
-                break;
+            case "SHIFT": isShifted = !isShifted; renderKeys(); break;
+            case "LANG": isBangla = !isBangla; isShifted = false; renderKeys(); break;
+            case "SPACE": ic.commitText(" ", 1); break;
+            case "BACK": ic.deleteSurroundingText(1, 0); break;
+            case "ENTER": ic.commitText("\n", 1); break;
+            default: ic.commitText(outputLabel, 1); break;
         }
     }
 
-                        
+    @Override
+    public void onDestroy() {
+        if (speechRecognizer != null) speechRecognizer.destroy();
+        super.onDestroy();
+    }
+                                                }
+    
