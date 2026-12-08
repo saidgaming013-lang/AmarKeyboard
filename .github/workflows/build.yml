@@ -24,6 +24,7 @@ jobs:
           ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
           os.makedirs("app/src/main/res/xml", exist_ok=True)
           os.makedirs("app/src/main/res/layout", exist_ok=True)
+          os.makedirs("app/src/main/java/com/amarkeyboard/ime", exist_ok=True)
           
           manifest = f"""<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="{ns}">
