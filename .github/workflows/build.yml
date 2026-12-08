@@ -15,7 +15,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Generate Fixed Keystore & Clean Files
+      - name: Generate Fixed Keystore & Large-Text Keyboard
         run: |
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AmarKeyboard,O=Android,C=BD" -startdate "2024/01/01 00:00:00"
@@ -53,7 +53,7 @@ jobs:
 
           layout = f"""<?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="{ns}" android:id="@+id/keyboard_root" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="#E8EAED" android:padding="6dp">
-              <TextView android:id="@+id/tv_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AmarKeyboard" android:textColor="#5F6368" android:textSize="12sp" android:paddingBottom="4dp" android:paddingStart="6dp" />
+              <TextView android:id="@+id/tv_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="AmarKeyboard" android:textColor="#5F6368" android:textSize="14sp" android:paddingBottom="4dp" android:paddingStart="6dp" />
               <LinearLayout android:id="@+id/rows_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
           </LinearLayout>"""
           open("app/src/main/res/layout/keyboard_view.xml", "w").write(layout)
