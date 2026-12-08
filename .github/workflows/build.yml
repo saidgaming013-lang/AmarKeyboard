@@ -15,7 +15,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Keystore & Modern Voice Keyboard
+      - name: Setup Keystore & Manifest
         run: |
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AmarKeyboard,O=Android,C=BD" -startdate "2024/01/01 00:00:00"
@@ -24,8 +24,6 @@ jobs:
           ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
           os.makedirs("app/src/main/res/xml", exist_ok=True)
           os.makedirs("app/src/main/res/layout", exist_ok=True)
-          os.makedirs("app/src/main/java/com/amarkeyboard/ime", exist_ok=True)
-
           manifest = f"""<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="{ns}">
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -43,7 +41,6 @@ jobs:
               </application>
           </manifest>"""
           open("app/src/main/AndroidManifest.xml", "w").write(manifest)
-
           method = f"""<?xml version="1.0" encoding="utf-8"?>
           <input-method xmlns:android="{ns}">
               <subtype android:label="English (US)" android:imeSubtypeLocale="en_US" android:imeSubtypeMode="keyboard" />
