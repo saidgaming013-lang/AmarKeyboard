@@ -12,28 +12,29 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Generate Clean Android XMLs
+      - name: Generate Clean Android Files
         run: |
           python3 -c '
           import os, base64
           ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
           os.makedirs("app/src/main/res/xml", exist_ok=True)
           os.makedirs("app/src/main/res/layout", exist_ok=True)
+          os.makedirs("app/src/main/java/com/amarkeyboard/ime", exist_ok=True)
           
           manifest = f"""<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="{ns}">
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.INTERNET" />
               <queries>
-                  <intent>
-                      <action android:name="android.speech.RecognitionService" />
-                  </intent>
+                  <intent><action android:name="android.speech.RecognitionService" /></intent>
+                  <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
               </queries>
               <application android:allowBackup="true" android:label="AmarKeyboard" android:theme="@style/Theme.AppCompat.Light.NoActionBar">
                   <service android:name=".AmarKeyboardService" android:label="AmarKeyboard (Gboard Style)" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
                       <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
                       <meta-data android:name="android.view.im" android:resource="@xml/method" />
                   </service>
+                  <activity android:name=".VoiceActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" />
               </application>
           </manifest>"""
           open("app/src/main/AndroidManifest.xml", "w").write(manifest)
@@ -72,3 +73,4 @@ jobs:
         with:
           name: AmarKeyboard-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
