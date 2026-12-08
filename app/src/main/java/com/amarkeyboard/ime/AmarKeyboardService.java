@@ -5,6 +5,8 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -18,6 +20,7 @@ import java.util.List;
 
 public class AmarKeyboardService extends InputMethodService {
     public static String pendingVoiceText = null;
+    public static AmarKeyboardService instance = null;
     private int mode = 0;
     private boolean isShifted = false;
     private String currentWord = "";
@@ -60,6 +63,7 @@ public class AmarKeyboardService extends InputMethodService {
 
     @Override
     public View onCreateInputView() {
+        instance = this;
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#ECEFF1"));
@@ -99,12 +103,37 @@ public class AmarKeyboardService extends InputMethodService {
     }
 
     @Override
+    public void onStartInput(EditorInfo attribute, boolean restarting) {
+        super.onStartInput(attribute, restarting);
+        instance = this;
+        flushVoiceText();
+    }
+
+    @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
-        if (pendingVoiceText != null) {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) { ic.commitText(pendingVoiceText, 1); pendingVoiceText = null; }
-        }
+        instance = this;
+        flushVoiceText();
+    }
+
+    @Override
+    public void onWindowShown() {
+        super.onWindowShown();
+        instance = this;
+        flushVoiceText();
+    }
+
+    public static void flushVoiceText() {
+        if (pendingVoiceText == null || instance == null) return;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (pendingVoiceText != null && instance != null) {
+                InputConnection ic = instance.getCurrentInputConnection();
+                if (ic != null) {
+                    ic.commitText(pendingVoiceText, 1);
+                    pendingVoiceText = null;
+                }
+            }
+        }, 300);
     }
 
     private void openVoicePopup() {
@@ -194,4 +223,4 @@ public class AmarKeyboardService extends InputMethodService {
             default: ic.commitText(outputLabel, 1); if (mode == 0 || mode == 1) { currentWord += outputLabel; updateSuggestions(); } break;
         }
     }
-                    }
+                                                        }
