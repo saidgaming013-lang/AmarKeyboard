@@ -89,7 +89,7 @@ public class AmarKeyboardService extends InputMethodService {
         updateSuggestions();
         renderKeys();
         return root;
-    }
+            }
         private Button createIconBtn(String text, View.OnClickListener listener) {
         Button b = new Button(this);
         b.setText(text); b.setTextSize(18f); b.setBackgroundColor(Color.TRANSPARENT);
@@ -194,5 +194,4 @@ public class AmarKeyboardService extends InputMethodService {
             default: ic.commitText(outputLabel, 1); if (mode == 0 || mode == 1) { currentWord += outputLabel; updateSuggestions(); } break;
         }
     }
-                               }
-                
+                    }
