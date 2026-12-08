@@ -1,9 +1,12 @@
-name: Build Android APK
+name: Build Direct APK
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -12,14 +15,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Generate Clean Android Files
+      - name: Generate Fixed Keystore & Clean Files
         run: |
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AmarKeyboard,O=Android,C=BD" -startdate "2024/01/01 00:00:00"
           python3 -c '
           import os, base64
           ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
           os.makedirs("app/src/main/res/xml", exist_ok=True)
           os.makedirs("app/src/main/res/layout", exist_ok=True)
-          os.makedirs("app/src/main/java/com/amarkeyboard/ime", exist_ok=True)
           
           manifest = f"""<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="{ns}">
@@ -68,9 +72,10 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Publish Direct APK
+        uses: softprops/action-gh-release@v2
         with:
-          name: AmarKeyboard-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: latest-apk
+          name: AmarKeyboard Direct APK
+          files: app/build/outputs/apk/debug/app-debug.apk
           
