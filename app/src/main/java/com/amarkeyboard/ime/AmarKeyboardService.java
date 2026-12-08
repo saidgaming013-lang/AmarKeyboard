@@ -1,21 +1,33 @@
 package com.amarkeyboard.ime;
 
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputConnection;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
 
 public class AmarKeyboardService extends InputMethodService {
 
     private boolean isBangla = true;
     private boolean isShifted = false;
+    private boolean isListening = false;
     private LinearLayout rowsContainer;
     private TextView tvMode;
+    private Button btnVoice;
+    private SpeechRecognizer speechRecognizer;
 
     private final String[][] bnNormal = {
         {"অ","আ","ই","ঈ","উ","ঊ","এ","ঐ","ও","ঔ"},
@@ -45,20 +57,96 @@ public class AmarKeyboardService extends InputMethodService {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#E8EAED"));
-        root.setPadding(12, 16, 12, 24);
+        root.setPadding(12, 12, 12, 24);
+
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(12, 0, 8, 10);
 
         tvMode = new TextView(this);
         tvMode.setTextColor(Color.parseColor("#5F6368"));
-        tvMode.setTextSize(12f);
-        tvMode.setPadding(12, 0, 0, 12);
-        root.addView(tvMode);
+        tvMode.setTextSize(13f);
+        LinearLayout.LayoutParams tvParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tvMode.setLayoutParams(tvParams);
+        topBar.addView(tvMode);
+
+        btnVoice = new Button(this);
+        btnVoice.setText("🎙️ বলুন");
+        btnVoice.setAllCaps(false);
+        btnVoice.setTextSize(13f);
+        btnVoice.setTextColor(Color.WHITE);
+        GradientDrawable micBg = new GradientDrawable();
+        micBg.setCornerRadius(20f);
+        micBg.setColor(Color.parseColor("#1A73E8"));
+        btnVoice.setBackground(micBg);
+        btnVoice.setPadding(24, 6, 24, 6);
+        btnVoice.setOnClickListener(v -> toggleVoiceTyping());
+        topBar.addView(btnVoice);
+
+        root.addView(topBar);
 
         rowsContainer = new LinearLayout(this);
         rowsContainer.setOrientation(LinearLayout.VERTICAL);
         root.addView(rowsContainer);
 
+        setupSpeechRecognizer();
         renderKeys();
         return root;
+    }
+
+    private void setupSpeechRecognizer() {
+        if (speechRecognizer != null) {
+            speechRecognizer.destroy();
+        }
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) {
+                isListening = true;
+                btnVoice.setText("🔴 শুনছি...");
+            }
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() {
+                isListening = false;
+                btnVoice.setText("🎙️ বলুন");
+            }
+            @Override public void onError(int error) {
+                isListening = false;
+                btnVoice.setText("🎙️ বলুন");
+            }
+            @Override public void onResults(Bundle results) {
+                isListening = false;
+                btnVoice.setText("🎙️ বলুন");
+                ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty()) {
+                    InputConnection ic = getCurrentInputConnection();
+                    if (ic != null) {
+                        ic.commitText(matches.get(0) + " ", 1);
+                    }
+                }
+            }
+            @Override public void onPartialResults(Bundle partialResults) {}
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+    }
+
+    private void toggleVoiceTyping() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Settings > Apps > AmarKeyboard > Permissions থেকে Microphone অনুমতি দিন", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (isListening) {
+            speechRecognizer.stopListening();
+            isListening = false;
+            btnVoice.setText("🎙️ বলুন");
+            return;
+        }
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, isBangla ? "bn-BD" : "en-US");
+        speechRecognizer.startListening(intent);
     }
 
     private void renderKeys() {
@@ -167,4 +255,5 @@ public class AmarKeyboardService extends InputMethodService {
                 break;
         }
     }
-}
+
+                        
