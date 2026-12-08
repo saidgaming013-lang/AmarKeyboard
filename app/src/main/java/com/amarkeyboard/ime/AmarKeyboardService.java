@@ -93,7 +93,6 @@ public class AmarKeyboardService extends InputMethodService {
         topStrip.setGravity(Gravity.CENTER_VERTICAL);
         topStrip.setPadding(8, 4, 8, 10);
         topStrip.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 115));
-
         topStrip.addView(createTopIcon("⊞", v -> { mode = (mode == 2) ? 0 : 2; showKeyboardMode(); }));
 
         HorizontalScrollView scroll = new HorizontalScrollView(this);
@@ -114,19 +113,9 @@ public class AmarKeyboardService extends InputMethodService {
 
         buildVoicePanel();
         mainContainer.addView(voicePanel);
-
         updateSuggestions();
         showKeyboardMode();
         return mainContainer;
-    }
-
-    private Button createTopIcon(String text, View.OnClickListener listener) {
-        Button b = new Button(this);
-        b.setText(text); b.setTextSize(22f); b.setTextColor(Color.parseColor("#1F1F1F"));
-        b.setBackgroundColor(Color.TRANSPARENT);
-        b.setPadding(20, 0, 20, 0); b.setMinimumWidth(0); b.setMinWidth(0);
-        b.setOnClickListener(listener);
-        return b;
     }
     private void buildVoicePanel() {
         voicePanel = new LinearLayout(this);
@@ -235,8 +224,15 @@ public class AmarKeyboardService extends InputMethodService {
         keepListening = true;
         startVoiceRecognition();
     }
-
-    private void scheduleNextListen() {
+        
+    private Button createTopIcon(String text, View.OnClickListener listener) {
+        Button b = new Button(this);
+        b.setText(text); b.setTextSize(22f); b.setTextColor(Color.parseColor("#1F1F1F"));
+        b.setBackgroundColor(Color.TRANSPARENT); b.setPadding(20, 0, 20, 0);
+        b.setMinimumWidth(0); b.setMinWidth(0); b.setOnClickListener(listener);
+        return b;
+    }
+        private void scheduleNextListen() {
         if (!keepListening) return;
         voiceHandler.removeCallbacksAndMessages(null);
         voiceHandler.postDelayed(() -> {
@@ -330,26 +326,83 @@ public class AmarKeyboardService extends InputMethodService {
         GradientDrawable p = new GradientDrawable(); p.setCornerRadius(65f); p.setColor(pressedColor);
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_pressed}, p);
-case "SYM": mode = 2; isShifted = false; renderKeys(); break;
-case "ABC": mode = 0; isShifted = false; renderKeys(); break;
-case "EMOJI": mode = (mode == 3) ? 0 : 3; renderKeys(); break;
-case "LANG": mode = (mode == 0) ? 1 : 0; isShifted = false; currentWord = ""; updateSuggestions(); renderKeys(); break;
-case "SPACE": ic.commitText(" ", 1); currentWord = ""; updateSuggestions(); break;
-case "BACK": ic.deleteSurroundingText(1, 0); if (!currentWord.isEmpty()) currentWord = currentWord.substring(0, currentWord.length() - 1); updateSuggestions(); break;
-case "ENTER": ic.commitText("\n", 1); currentWord = ""; updateSuggestions(); break;
-default: ic.commitText(outputLabel, 1); if (mode == 0 || mode == 1) { currentWord += outputLabel; updateSuggestions(); } break;
-}
-}
-@Override
-public void onWindowHidden() {
-keepListening = false;
-stopListening();
-super.onWindowHidden();
-}
-@Override
-public void onDestroy() {
-keepListening = false;
-stopListening();
-super.onDestroy();
-}
-}
+        s.addState(new int[]{}, n);
+        return s;
+    }
+
+    private void renderKeys() {
+        if (rowsContainer == null) return;
+        rowsContainer.removeAllViews();
+        String[][] current = (mode == 0) ? (isShifted ? bnShift : bnNormal) : (mode == 1 ? enLayout : (mode == 2 ? symLayout : emojiLayout));
+        for (int r = 0; r < current.length; r++) {
+            String[] row = current[r];
+            LinearLayout rowLayout = new LinearLayout(this);
+            rowLayout.setOrientation(LinearLayout.HORIZONTAL); rowLayout.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rowParams.setMargins(0, 0, 0, 14); rowLayout.setLayoutParams(rowParams);
+            for (int c = 0; c < row.length; c++) {
+                String key = row[c];
+                Button btn = new Button(this);
+                btn.setAllCaps(false); btn.setPadding(0, 0, 0, 0); btn.setMinimumWidth(0); btn.setMinWidth(0); btn.setStateListAnimator(null);
+                float weight = 1f; int bgN = Color.WHITE, bgP = Color.parseColor("#D3D8DF"), txtC = Color.parseColor("#1F1F1F");
+                String label = key;
+                if (key.equals("SHIFT")) { weight = 1.45f; bgN = isShifted ? Color.parseColor("#D3E3FD") : Color.parseColor("#DCE0E5"); label = (mode == 0) ? "কার" : "⇧"; }
+                else if (key.equals("SYM")) { weight = 1.4f; bgN = Color.parseColor("#DCE0E5"); label = "?123"; }
+                else if (key.equals("ABC")) { weight = 1.4f; bgN = Color.parseColor("#DCE0E5"); label = "ABC"; }
+                else if (key.equals("EMOJI")) { weight = 1.15f; bgN = Color.parseColor("#DCE0E5"); label = "😊"; }
+                else if (key.equals("LANG")) { weight = 1.15f; bgN = Color.parseColor("#DCE0E5"); label = "🌐"; }
+                else if (key.equals("SPACE")) { weight = 4.1f; label = (mode == 0) ? "বাংলা" : "G"; txtC = Color.parseColor("#0B57D0"); }
+                else if (key.equals("BACK")) { weight = 1.45f; bgN = Color.parseColor("#DCE0E5"); label = "⌫"; }
+                else if (key.equals("ENTER")) { weight = 1.55f; bgN = Color.parseColor("#0B57D0"); bgP = Color.parseColor("#0842A0"); txtC = Color.WHITE; label = "↵"; }
+                else if (mode == 1 && isShifted) { label = key.toUpperCase(); }
+                if (r == 0 && (mode == 0 || mode == 1) && c < 10) {
+                    String hint = (mode == 0) ? bnNums[c] : enNums[c];
+                    SpannableString ss = new SpannableString(hint + "\n" + label);
+                    ss.setSpan(new RelativeSizeSpan(0.55f), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    ss.setSpan(new ForegroundColorSpan(Color.parseColor("#5F6368")), 0, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    btn.setText(ss); btn.setLineSpacing(0f, 0.85f);
+                } else { btn.setText(label); }
+                btn.setTextColor(txtC);
+                btn.setTypeface(null, key.equals("SPACE") && mode == 1 ? Typeface.BOLD : Typeface.NORMAL);
+                btn.setTextSize(key.equals("SPACE") ? (mode == 1 ? 22f : 16f) : (mode == 3 ? 24f : 22f));
+                btn.setBackground(createGboardPillBg(bgN, bgP));
+                LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(0, 134, weight);
+                btnParams.setMargins(5, 0, 5, 0); btn.setLayoutParams(btnParams);
+                final String actionKey = label;
+                btn.setOnClickListener(v -> handleKeyPress(key, actionKey));
+                rowLayout.addView(btn);
+            }
+            rowsContainer.addView(rowLayout);
+        }
+    }
+
+    private void handleKeyPress(String rawKey, String outputLabel) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        switch (rawKey) {
+            case "SHIFT": isShifted = !isShifted; renderKeys(); break;
+            case "SYM": mode = 2; isShifted = false; renderKeys(); break;
+            case "ABC": mode = 0; isShifted = false; renderKeys(); break;
+            case "EMOJI": mode = (mode == 3) ? 0 : 3; renderKeys(); break;
+            case "LANG": mode = (mode == 0) ? 1 : 0; isShifted = false; currentWord = ""; updateSuggestions(); renderKeys(); break;
+            case "SPACE": ic.commitText(" ", 1); currentWord = ""; updateSuggestions(); break;
+            case "BACK": ic.deleteSurroundingText(1, 0); if (!currentWord.isEmpty()) currentWord = currentWord.substring(0, currentWord.length() - 1); updateSuggestions(); break;
+            case "ENTER": ic.commitText("\n", 1); currentWord = ""; updateSuggestions(); break;
+            default: ic.commitText(outputLabel, 1); if (mode == 0 || mode == 1) { currentWord += outputLabel; updateSuggestions(); } break;
+        }
+    }
+
+    @Override
+    public void onWindowHidden() {
+        keepListening = false;
+        stopListening();
+        super.onWindowHidden();
+    }
+
+    @Override
+    public void onDestroy() {
+        keepListening = false;
+        stopListening();
+        super.onDestroy();
+    }
+                                }
