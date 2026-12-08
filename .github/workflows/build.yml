@@ -12,6 +12,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Fix Android XML Namespace
+        run: |
+          python3 -c '
+          import glob
+          ns = "http://" + "https://android.com"
+          for p in glob.glob("app/src/main/**/*.xml", recursive=True):
+              t = open(p).read().replace("http://android.com", ns)
+              open(p, "w").write(t)
+          '
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
