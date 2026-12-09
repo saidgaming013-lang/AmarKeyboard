@@ -435,7 +435,7 @@ public class AmarKeyboardService extends InputMethodService {
         });
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLang == 1 ? "bn-BD" : "en-US");
+          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLang == 1 ? "bn-BD" : "en-US");
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         speechRecognizer.startListening(intent);
     }
@@ -446,7 +446,7 @@ public class AmarKeyboardService extends InputMethodService {
             try { speechRecognizer.destroy(); } catch (Exception ignored) {}
             speechRecognizer = null;
         }
-    private final Runnable repeatDeleteRunnable = new Runnable() {
+    } private final Runnable repeatDeleteRunnable = new Runnable() {
         @Override public void run() { if (isDeletingContinuously) { deleteOneStep(false); deleteHandler.postDelayed(this, 50); } }
     };
 
