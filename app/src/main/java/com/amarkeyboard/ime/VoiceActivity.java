@@ -37,4 +37,4 @@ public class VoiceActivity extends Activity {
         }
         finish();
     }
-}
+                                                                     }
