@@ -16,75 +16,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Auto Generate Clean Keyboard
+      - name: Create Fixed Keystore
         run: |
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AmarKeyboard,O=Android,C=BD" -startdate "2024/01/01 00:00:00"
-          python3 - << 'PY'
-          import os, base64
-          ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
-          os.makedirs("app/src/main/res/xml", exist_ok=True)
-          os.makedirs("app/src/main/res/layout", exist_ok=True)
-          os.makedirs("app/src/main/java/com/amarkeyboard/ime", exist_ok=True)
-
-          open("app/src/main/AndroidManifest.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="{ns}">
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.INTERNET" />
-              <queries>
-                  <intent><action android:name="android.speech.RecognitionService" /></intent>
-                  <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
-              </queries>
-              <application android:allowBackup="true" android:label="AmarKeyboard" android:theme="@style/Theme.AppCompat.Light.NoActionBar">
-                  <service android:name=".AmarKeyboardService" android:label="AmarKeyboard (Gboard Style)" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
-                      <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
-                      <meta-data android:name="android.view.im" android:resource="@xml/method" />
-                  </service>
-                  <activity android:name=".VoiceActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" />
-              </application>
-          </manifest>''')
-
-          open("app/src/main/res/xml/method.xml", "w").write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <input-method xmlns:android="{ns}">
-              <subtype android:label="English (US)" android:imeSubtypeLocale="en_US" android:imeSubtypeMode="keyboard" />
-              <subtype android:label="Bangla (BD)" android:imeSubtypeLocale="bn_BD" android:imeSubtypeMode="keyboard" />
-          </input-method>''')
-
-          f = "app/src/main/java/com/amarkeyboard/ime/AmarKeyboardService.java"
-          if os.path.exists(f):
-              s = open(f).read()
-              lb, rb, lt, gt = chr(91), chr(93), chr(60), chr(62)
-              pairs = (
-                  ("ListString", f"List{lt}String{gt}"),
-                  ("ArrayListString", f"ArrayList{lt}String{gt}"),
-                  ("String bnNormal", f"String{lb}{rb}{lb}{rb} bnNormal"),
-                  ("String bnNums", f"String{lb}{rb} bnNums"),
-                  ("String bnShift", f"String{lb}{rb}{lb}{rb} bnShift"),
-                  ("String enLayout", f"String{lb}{rb}{lb}{rb} enLayout"),
-                  ("String enNums", f"String{lb}{rb} enNums"),
-                  ("String symLayout", f"String{lb}{rb}{lb}{rb} symLayout"),
-                  ("String allEmojis", f"String{lb}{rb} allEmojis"),
-                  ("String bnDict", f"String{lb}{rb} bnDict"),
-                  ("String enDict", f"String{lb}{rb} enDict"),
-                  ("TextView tabs", f"TextView{lb}{rb} tabs"),
-                  ("new TextView{", f"new TextView{lb}{rb}{{"),
-                  ("String dict =", f"String{lb}{rb} dict ="),
-                  ("new int{", f"new int{lb}{rb}{{"),
-                  ("new int{}", f"new int{lb}{rb}{{}}"),
-                  ("String current =", f"String{lb}{rb}{lb}{rb} current ="),
-                  ("String row =", f"String{lb}{rb} row ="),
-                  ("currentr", f"current{lb}r{rb}"),
-                  ("rowc", f"row{lb}c{rb}"),
-                  ("tabsi", f"tabs{lb}i{rb}"),
-                  ("bnNumsc", f"bnNums{lb}c{rb}"),
-                  ("enNumsc", f"enNums{lb}c{rb}"),
-                  ("dicti", f"dict{lb}i{rb}"),
-                  ("clipHistory.remove(20)", "clipHistory.remove(clipHistory.size() - 1)")
-              )
-              for a, b in pairs:
-                  s = s.replace(a, b)
-              open(f, "w").write(s)
-          PY
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
