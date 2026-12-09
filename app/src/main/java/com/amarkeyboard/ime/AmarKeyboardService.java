@@ -301,8 +301,329 @@ public class AmarKeyboardService extends InputMethodService {
         emojiCat = catIndex;
         for (int i = 0; i < emojiTabViews.size(); i++) {
             emojiTabViews.get(i).setBackground(i == catIndex ? createPillBg(Color.WHITE) : null);
+        private void buildClipboardPanel() {
+        clipPanel = new LinearLayout(this);
+        clipPanel.setOrientation(LinearLayout.VERTICAL);
+        clipPanel.setVisibility(View.GONE);
+
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL); actionRow.setPadding(0, 4, 0, 12);
+
+        actionRow.addView(createClipBtn("Select All", v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.performContextMenuAction(android.R.id.selectAll);
+        }));
+        actionRow.addView(createClipBtn("Copy", v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) {
+                ic.performContextMenuAction(android.R.id.copy);
+                Toast.makeText(this, "কপি হয়েছে!", Toast.LENGTH_SHORT).show();
+                new Handler(Looper.getMainLooper()).postDelayed(this::refreshClipList, 200);
+            }
+        }));
+        actionRow.addView(createClipBtn("Paste", v -> {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.performContextMenuAction(android.R.id.paste);
+        }));
+        actionRow.addView(createClipBtn("✕ বন্ধ", v -> showPanel(0)));
+        clipPanel.addView(actionRow);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 420));
+        clipListContainer = new LinearLayout(this);
+        clipListContainer.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(clipListContainer);
+        clipPanel.addView(sv);
     }
-                                                if (emojiGrid == null) return;
+
+    private Button createClipBtn(String text, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(text); b.setAllCaps(false); b.setTextSize(14f); b.setTypeface(null, Typeface.BOLD);
+        b.setTextColor(Color.WHITE);
+        b.setBackground(createPillBg(Color.parseColor("#8C6D46")));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 100, 1f);
+        p.setMargins(5, 0, 5, 0); b.setLayoutParams(p);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private void refreshClipList() {
+        if (clipListContainer == null) return;
+        clipListContainer.removeAllViews();
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                if (t != null && t.length() > 0 && !clipHistory.contains(t.toString())) clipHistory.add(0, t.toString());
+            }
+        } catch (Exception ignored) {}
+
+        if (clipHistory.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("ক্লিপবোর্ড খালি। যেকোনো লেখা কপি করলে এখানে জমা হবে।");
+            empty.setTextSize(16f); empty.setTextColor(Color.parseColor("#5C5146"));
+            empty.setGravity(Gravity.CENTER); empty.setPadding(20, 80, 20, 80);
+            clipListContainer.addView(empty);
+            return;
+        }
+        for (String item : clipHistory) {
+            TextView card = new TextView(this);
+            card.setText(item); card.setTextSize(16f); card.setTextColor(Color.parseColor("#3B332B"));
+            card.setMaxLines(3); card.setPadding(28, 22, 28, 22);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(24f); bg.setColor(Color.WHITE);
+            card.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(6, 0, 6, 12); card.setLayoutParams(lp);
+            card.setOnClickListener(v -> {
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null) ic.commitText(item, 1);
+            });
+            clipListContainer.addView(card);
+        }
+    }
+
+    private Button createTopIcon(String text, View.OnClickListener listener) {
+        Button b = new Button(this);
+        b.setText(text); b.setTextSize(21f); b.setTextColor(Color.parseColor("#3B332B"));
+        b.setBackgroundColor(Color.TRANSPARENT); b.setPadding(16, 0, 16, 0);
+        b.setMinimumWidth(0); b.setMinWidth(0);
+        b.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            listener.onClick(v);
+        });
+        return b;
+    }
+
+                private void buildVoicePanel() {
+        voicePanel = new LinearLayout(this);
+        voicePanel.setOrientation(LinearLayout.VERTICAL); voicePanel.setGravity(Gravity.CENTER);
+        voicePanel.setBackgroundColor(Color.parseColor("#F5F6F8")); voicePanel.setPadding(24, 55, 24, 45);
+        voicePanel.setVisibility(View.GONE);
+
+        tvVoiceStatus = new TextView(this);
+        tvVoiceStatus.setText("এখন বলুন..."); tvVoiceStatus.setTextSize(22f); tvVoiceStatus.setTypeface(null, Typeface.BOLD);
+        tvVoiceStatus.setTextColor(Color.parseColor("#1F1F1F")); tvVoiceStatus.setGravity(Gravity.CENTER);
+        tvVoiceStatus.setPadding(0, 10, 0, 50);
+        voicePanel.addView(tvVoiceStatus);
+
+        LinearLayout bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL); bottomBar.setGravity(Gravity.CENTER_VERTICAL);
+        bottomBar.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 135));
+
+        Button btnBack = new Button(this);
+        btnBack.setText("←"); btnBack.setTextSize(24f); btnBack.setTextColor(Color.parseColor("#1F1F1F"));
+        GradientDrawable circleWhite = new GradientDrawable();
+        circleWhite.setShape(GradientDrawable.OVAL); circleWhite.setColor(Color.WHITE);
+        btnBack.setBackground(circleWhite);
+        LinearLayout.LayoutParams backP = new LinearLayout.LayoutParams(120, 120);
+        backP.setMargins(0, 0, 16, 0); btnBack.setLayoutParams(backP);
+        btnBack.setOnClickListener(v -> showPanel(0));
+        bottomBar.addView(btnBack);
+
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL); pill.setGravity(Gravity.CENTER); pill.setPadding(8, 8, 8, 8);
+        GradientDrawable pillBg = new GradientDrawable();
+        pillBg.setCornerRadius(60f); pillBg.setColor(Color.parseColor("#E0E0E0"));
+        pill.setBackground(pillBg);
+        pill.setLayoutParams(new LinearLayout.LayoutParams(0, 120, 1f));
+
+        btnVEn = createLangPill("English", 0);
+        btnVBn = createLangPill("বাংলা", 1);
+        btnVBng = createLangPill("Banglish", 2);
+        pill.addView(btnVEn); pill.addView(btnVBn); pill.addView(btnVBng);
+        bottomBar.addView(pill);
+
+        Button btnMicActive = new Button(this);
+        btnMicActive.setText("🎙"); btnMicActive.setTextSize(22f); btnMicActive.setTextColor(Color.parseColor("#1F1F1F"));
+        GradientDrawable micRing = new GradientDrawable();
+        micRing.setShape(GradientDrawable.OVAL); micRing.setColor(Color.WHITE);
+        micRing.setStroke(6, Color.parseColor("#0B57D0"));
+        btnMicActive.setBackground(micRing);
+        LinearLayout.LayoutParams micP = new LinearLayout.LayoutParams(120, 120);
+        micP.setMargins(16, 0, 0, 0); btnMicActive.setLayoutParams(micP);
+        btnMicActive.setOnClickListener(v -> { keepListening = true; startVoiceRecognition(); });
+        bottomBar.addView(btnMicActive);
+
+        voicePanel.addView(bottomBar);
+        updateLangPillUI();
+    }
+
+    private TextView createLangPill(String title, int langIdx) {
+        TextView tv = new TextView(this);
+        tv.setText(title); tv.setGravity(Gravity.CENTER); tv.setTextSize(16f); tv.setTypeface(null, Typeface.BOLD);
+        tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        tv.setOnClickListener(v -> { voiceLang = langIdx; updateLangPillUI(); keepListening = true; startVoiceRecognition(); });
+        return tv;
+    }
+
+    private void updateLangPillUI() {
+        TextView[] tabs = new TextView[]{btnVEn, btnVBn, btnVBng};
+        for (int i = 0; i < 3; i++) {
+            if (i == voiceLang) {
+                GradientDrawable active = new GradientDrawable();
+                active.setCornerRadius(50f); active.setColor(Color.WHITE);
+                tabs[i].setBackground(active); tabs[i].setTextColor(Color.BLACK);
+            } else {
+                tabs[i].setBackgroundColor(Color.TRANSPARENT); tabs[i].setTextColor(Color.parseColor("#444746"));
+            }
+        }
+    }
+
+    private void openInlineVoicePanel() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Settings > Apps > AmarKeyboard > Permissions থেকে Microphone দিন", Toast.LENGTH_LONG).show();
+            return;
+        }
+        showPanel(3);
+        startVoiceRecognition();
+    }
+
+    private void scheduleNextListen() {
+        if (!keepListening) return;
+        voiceHandler.removeCallbacksAndMessages(null);
+        voiceHandler.postDelayed(() -> { if (keepListening) startVoiceRecognition(); }, 200);
+    }
+
+    private void startVoiceRecognition() {
+        stopListening();
+        if (!keepListening) return;
+        tvVoiceStatus.setText(voiceLang == 1 ? "এখন বলুন..." : (voiceLang == 2 ? "Banglish বলুন..." : "Speak now..."));
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) {}
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() {}
+            @Override public void onError(int error) { scheduleNextListen(); }
+            @Override public void onResults(Bundle results) {
+                ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty()) {
+                    InputConnection ic = getCurrentInputConnection();
+                    if (ic != null) ic.commitText(matches.get(0) + " ", 1);
+                }
+                scheduleNextListen();
+            }
+            @Override public void onPartialResults(Bundle partial) {
+                ArrayList<String> list = partial.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (list != null && !list.isEmpty()) tvVoiceStatus.setText(list.get(0));
+            }
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLang == 1 ? "bn-BD" : "en-US");
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        speechRecognizer.startListening(intent);
+    }
+
+    private void stopListening() {
+        voiceHandler.removeCallbacksAndMessages(null);
+        if (speechRecognizer != null) {
+            try { speechRecognizer.destroy(); } catch (Exception ignored) {}
+            speechRecognizer = null;
+        }
+    }
+
+                private final Runnable repeatDeleteRunnable = new Runnable() {
+        @Override public void run() {
+            if (isDeletingContinuously) { deleteOneStep(false); deleteHandler.postDelayed(this, 50); }
+        }
+    };
+
+    private void deleteOneStep(boolean deleteWholeWord) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        activeConsonant = "";
+        updateBanglaTopRow();
+        if (deleteWholeWord) {
+            CharSequence before = ic.getTextBeforeCursor(40, 0);
+            if (before != null && before.length() > 0) {
+                String str = before.toString();
+                int idx = str.trim().lastIndexOf(' ');
+                int count = (idx == -1) ? str.length() : (str.length() - idx - 1);
+                ic.deleteSurroundingText(Math.max(1, count), 0);
+            }
+            currentWord = "";
+        } else {
+            ic.deleteSurroundingText(1, 0);
+            if (!currentWord.isEmpty()) currentWord = currentWord.substring(0, currentWord.length() - 1);
+        }
+        updateSuggestions();
+    }
+
+    private void setupSmartBackspace(Button btn) {
+        btn.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.setPressed(true);
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    touchStartX = event.getX(); deleteOneStep(false);
+                    isDeletingContinuously = true; deleteHandler.postDelayed(repeatDeleteRunnable, 320);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (touchStartX - event.getX() > 45) {
+                        isDeletingContinuously = false; deleteHandler.removeCallbacks(repeatDeleteRunnable);
+                        deleteOneStep(true); touchStartX = event.getX();
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false); isDeletingContinuously = false;
+                    deleteHandler.removeCallbacks(repeatDeleteRunnable);
+                    return true;
+            }
+            return false;
+        });
+    }
+
+    private void updateSuggestions() {
+        if (suggestionContainer == null) return;
+        suggestionContainer.removeAllViews();
+        List<String> matches = new ArrayList<>();
+        String[] dict = (mode == 1) ? enDict : bnDict;
+        if (!currentWord.isEmpty()) {
+            for (String w : dict) if (w.toLowerCase().startsWith(currentWord.toLowerCase())) matches.add(w);
+        }
+        if (matches.isEmpty()) for (int i = 0; i < 4; i++) matches.add(dict[i]);
+        for (int i = 0; i < Math.min(matches.size(), 5); i++) {
+            final String word = matches.get(i);
+            TextView tv = new TextView(this);
+            tv.setText(word); tv.setTextColor(Color.parseColor("#3B332B")); tv.setTextSize(18f);
+            tv.setTypeface(null, Typeface.BOLD); tv.setPadding(28, 8, 28, 8);
+            tv.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null) {
+                    if (!currentWord.isEmpty()) ic.deleteSurroundingText(currentWord.length(), 0);
+                    ic.commitText(word + " ", 1);
+                    currentWord = ""; activeConsonant = "";
+                    updateBanglaTopRow(); updateSuggestions();
+                }
+            });
+            suggestionContainer.addView(tv);
+        }
+    }
+
+    private GradientDrawable createPillBg(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(65f);
+        d.setColor(color);
+        return d;
+    }
+
+    private void updateBanglaTopRow() {
+        if (mode != 0 || bnTopRowButtons.size() < 10) return;
+        boolean hasCons = !activeConsonant.isEmpty();
+        for (int i = 0; i < 10; i++) {
+            bnTopRowButtons.get(i).setText(hasCons ? (activeConsonant + bnKars[i]) : bnVowels[i]);
+        }
+        if (btnBnJaPhala != null) btnBnJaPhala.setText(hasCons ? (activeConsonant + "্য") : "্য");
+        if (btnBnRiKar != null) btnBnRiKar.setText(hasCons ? (activeConsonant + "ৃ") : "ৃ");
+    }
+
+                                                                       if (emojiGrid == null) return;
         emojiGrid.removeAllViews();
         for (String em : getEmojisForCategory(catIndex)) {
             TextView tv = new TextView(this);
