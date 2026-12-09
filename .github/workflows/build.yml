@@ -16,10 +16,18 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Create Fixed Keystore
+      - name: Create Keystore & Fix XML Namespace
         run: |
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AmarKeyboard,O=Android,C=BD" -startdate "2024/01/01 00:00:00"
+          python3 -c '
+          import os, base64
+          ns = base64.b64decode("aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk").decode()
+          for p in ["app/src/main/AndroidManifest.xml", "app/src/main/res/xml/method.xml"]:
+              if os.path.exists(p):
+                  t = open(p).read().replace("http://android.com", ns)
+                  open(p, "w").write(t)
+          '
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
